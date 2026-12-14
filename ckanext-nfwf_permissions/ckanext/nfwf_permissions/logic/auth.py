@@ -99,6 +99,9 @@ __all__ = [
     u'organization_create',
     u'organization_update',
     u'organization_delete',
+    u'bulk_update_public',
+    u'bulk_update_private',
+    u'bulk_update_delete',
     u'member_create',
     u'organization_member_create',
     u'group_show',
@@ -320,6 +323,32 @@ def organization_delete(context, data_dict=None):
     if roles.is_program_admin_for_grant(_caller(context), group.id):
         return _allowed()
     return core_delete.organization_delete(context, data_dict)
+
+
+# -- Bulk dataset changes on a grant -----------------------------------------
+#
+# Manage > Datasets (/organization/bulk_process/<grant>). Stock needs ``update``
+# on the grant, which a Program Administrator never holds. The page passes the
+# grant's name as ``org_id`` and the actions pass its id; both work here.
+
+def _bulk_update(context, data_dict, core_function):
+    org_id = (data_dict or {}).get(u'org_id')
+    if org_id and roles.is_program_admin_for_grant(_caller(context), org_id):
+        return _allowed()
+    return core_function(context, data_dict)
+
+
+def bulk_update_public(context, data_dict=None):
+    """Also gates the bulk page itself."""
+    return _bulk_update(context, data_dict, core_update.bulk_update_public)
+
+
+def bulk_update_private(context, data_dict=None):
+    return _bulk_update(context, data_dict, core_update.bulk_update_private)
+
+
+def bulk_update_delete(context, data_dict=None):
+    return _bulk_update(context, data_dict, core_update.bulk_update_delete)
 
 
 # -- Membership --------------------------------------------------------------
