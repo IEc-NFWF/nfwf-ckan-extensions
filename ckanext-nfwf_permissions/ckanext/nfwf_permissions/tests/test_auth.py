@@ -165,17 +165,13 @@ class TestDelegatedActions(object):
 
 @pytest.mark.usefixtures(u'clean_db', u'with_plugins')
 class TestPurge(object):
+    """Platform Administrators only, for now (product owner, 2026-12-14)."""
 
-    def test_program_admin_purges_within_their_program(self, world):
-        assert _can(world.program_admin[u'name'], u'dataset_purge',
-                    id=world.dataset_a1[u'id'])
-
-    def test_program_admin_cannot_purge_elsewhere(self, world):
+    def test_program_admin_cannot_purge_even_in_their_program(self, world):
         assert not _can(world.program_admin[u'name'], u'dataset_purge',
-                        id=world.dataset_b1[u'id'])
+                        id=world.dataset_a1[u'id'])
 
     def test_grant_editor_cannot_purge_even_their_own(self, world):
-        """Stock CKAN is sysadmin-only here and the override must not relax it."""
         assert not _can(world.grant_editor[u'name'], u'dataset_purge',
                         id=world.dataset_a1[u'id'])
 
