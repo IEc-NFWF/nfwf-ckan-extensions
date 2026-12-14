@@ -176,12 +176,13 @@ def user_last_login(stamp):
 
     ``nfwf_user_list`` returns the raw ISO string and leaves formatting to the
     UI.  Built from date parts rather than strftime because the unpadded ``%-m``
-    style directives are platform specific.  The timestamp is UTC.
+    style directives are platform specific.  The timestamp is UTC; local-time.js
+    converts it to the viewer's time zone.
 
     Note this is CKAN's *last activity* column -- core records no last-login
     time -- so it can read slightly later than the user's actual login.
     """
-    parsed = _parse_stamp(stamp)
+    parsed = _as_utc(_parse_stamp(stamp))
     if parsed is None:
         return ''
     return '{month}/{day}/{year} {hour}:{minute:02d} {meridiem}'.format(
@@ -194,6 +195,19 @@ def user_last_login(stamp):
     )
 
 
+def user_last_login_utc(stamp):
+    """ISO 8601 with a ``+00:00`` offset for local-time.js, or ''.
+
+    Without the offset a browser reads CKAN's naive UTC time as local time.
+    Whole seconds: ``<time datetime>`` and JavaScript dates allow at most three
+    decimal places.
+    """
+    parsed = _as_utc(_parse_stamp(stamp))
+    if parsed is None:
+        return ''
+    return parsed.replace(tzinfo=timezone.utc).isoformat(timespec='seconds')
+
+
 def user_login_is_stale(stamp, now=None):
     """Was ``stamp`` more than ``STALE_LOGIN_AGE`` ago?
 
@@ -201,15 +215,19 @@ def user_login_is_stale(stamp, now=None):
     yet, and a blank cell means "not known", not "long ago".  ``now`` is for
     the tests.
     """
-    parsed = _parse_stamp(stamp)
+    parsed = _as_utc(_parse_stamp(stamp))
     if parsed is None:
         return False
-    # Stored naive and in UTC; an explicit offset is normalised to match.
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
     if now is None:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
     return now - parsed > STALE_LOGIN_AGE
+
+
+def _as_utc(parsed):
+    """A parsed stamp as naive UTC, as CKAN stores it, or None."""
+    if parsed is not None and parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
 
 
 def _parse_stamp(stamp):
@@ -319,6 +337,7 @@ def _row(record):
         'status_label': record.get('status_label') or '',
         'status_class': user_status_class(status),
         'last_login': user_last_login(record.get('last_login')),
+        'last_login_utc': user_last_login_utc(record.get('last_login')),
         'last_login_stale': user_login_is_stale(record.get('last_login')),
         'role': role,
         'role_label': record.get('role_label') or '',

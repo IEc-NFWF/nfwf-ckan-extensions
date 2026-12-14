@@ -10,13 +10,11 @@ NFWF user roles, permissions and account approval — **Task 125**.
 This exists so the user management screen and the Manage Roles modal are not
 blocked waiting on the roles backend.
 
-**Not deployed anywhere.** This extension exists only on the
-`task-125-roles-permissions` branch — it is on no branch that staging or
-production deploys, so nothing here describes a running system. Local
-development is the exception, where it is enabled and everything in this
-document applies.
+**Deployed on staging, not on production.** The extension is on `2.11-stage`,
+and staging has `nfwf_permissions` in `CKAN__PLUGINS`. Production runs `2.11`,
+which does not have it yet.
 
-Two steps, not one: the branch has to reach a deployed environment, and
+Deploying is two steps, not one: the code has to reach the environment, and
 `nfwf_permissions` has to be added to `CKAN__PLUGINS` there; see
 [Development](#development). The second activates the permission matrix for
 every user at once, so it is worth doing deliberately and on its own.
@@ -292,8 +290,9 @@ for a Platform Administrator. Pair it with `role` before warning — a Platform
 Administrator's assignments are retained but never consulted, so `dual_scope`
 can be true for them without meaning anything.
 
-`last_login` is ISO 8601; the mockup's `5/21/2025 11:00 am` is the UI's
-formatting job. `last_login`, `role` and `role_label` are `null` when unset —
+`last_login` is ISO 8601 in UTC with no offset, as CKAN stores it; the
+mockup's `5/21/2025 11:00 am` is the UI's formatting job. A browser reads a
+time with no offset as its own local time, so the UI must add `+00:00` first. `last_login`, `role` and `role_label` are `null` when unset —
 the mockup wants those cells blank.
 
 **Why this is not core `user_list`:** core filters out deleted users in SQL, and

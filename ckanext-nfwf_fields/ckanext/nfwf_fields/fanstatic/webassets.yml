@@ -12,3 +12,8 @@ manage_roles_js:
   output: ckanext-nfwf_fields/%(version)s_manage-roles.js
   contents:
     - manage-roles.js
+
+local_time_js:
+  output: ckanext-nfwf_fields/%(version)s_local-time.js
+  contents:
+    - local-time.js

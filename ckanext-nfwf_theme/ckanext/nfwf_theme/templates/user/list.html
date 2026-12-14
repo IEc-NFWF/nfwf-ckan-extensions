@@ -31,6 +31,7 @@
 {% block scripts %}
   {{ super() }}
   {% asset 'nfwf_fields/manage_roles_js' %}
+  {% asset 'nfwf_fields/local_time_js' %}
 {% endblock %}
 
 {% block subtitle %}{{ _('Users') }}{% endblock %}
@@ -142,11 +143,13 @@
                         <td data-nfwf-cell="status"><span class="{{ row.status_class }}">{{ row.status_label }}</span></td>
                         {# Red once it is more than a year old; a blank one is
                            unknown rather than old, so it stays blank. #}
+                        {# Rendered in UTC and labelled so; local-time.js rewrites
+                           it in the viewer's own time zone from the datetime
+                           attribute, which always carries an explicit offset. #}
                         <td>
-                          {% if row.last_login_stale %}
-                            <span class="nfwf-user-login-stale">{{ row.last_login }}</span>
-                          {% else %}
-                            {{ row.last_login }}
+                          {% if row.last_login %}
+                            <time datetime="{{ row.last_login_utc }}" data-nfwf-local-time
+                                  {% if row.last_login_stale %}class="nfwf-user-login-stale"{% endif %}>{{ row.last_login }} UTC</time>
                           {% endif %}
                         </td>
                         {# A user holds at most one role, so this is plain text.
