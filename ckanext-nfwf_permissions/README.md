@@ -10,13 +10,11 @@ NFWF user roles, permissions and account approval — **Task 125**.
 This exists so the user management screen and the Manage Roles modal are not
 blocked waiting on the roles backend.
 
-**Not deployed anywhere.** This extension exists only on the
-`task-125-roles-permissions` branch — it is on no branch that staging or
-production deploys, so nothing here describes a running system. Local
-development is the exception, where it is enabled and everything in this
-document applies.
+**Deployed on staging, not on production.** The extension is on `2.11-stage`,
+and staging has `nfwf_permissions` in `CKAN__PLUGINS`. Production runs `2.11`,
+which does not have it yet.
 
-Two steps, not one: the branch has to reach a deployed environment, and
+Deploying is two steps, not one: the code has to reach the environment, and
 `nfwf_permissions` has to be added to `CKAN__PLUGINS` there; see
 [Development](#development). The second activates the permission matrix for
 every user at once, so it is worth doing deliberately and on its own.
@@ -292,8 +290,9 @@ for a Platform Administrator. Pair it with `role` before warning — a Platform
 Administrator's assignments are retained but never consulted, so `dual_scope`
 can be true for them without meaning anything.
 
-`last_login` is ISO 8601; the mockup's `5/21/2025 11:00 am` is the UI's
-formatting job. `last_login`, `role` and `role_label` are `null` when unset —
+`last_login` is ISO 8601 in UTC with no offset, as CKAN stores it; the
+mockup's `5/21/2025 11:00 am` is the UI's formatting job. A browser reads a
+time with no offset as its own local time, so the UI must add `+00:00` first. `last_login`, `role` and `role_label` are `null` when unset —
 the mockup wants those cells blank.
 
 **Why this is not core `user_list`:** core filters out deleted users in SQL, and
@@ -507,6 +506,7 @@ survives, and so nothing in the code still reads as awaiting a decision.
 | Should `reactivate` also undo a rejection? | **No.** Reopening a rejected *request* is approving it, and `nfwf_user_approve` already does that -- keeping them separate keeps the audit trail legible about why an account is open. | `action.nfwf_user_reactivate` |
 | Does an existing **Grant Member** or **Grant Admin** row become a Grant Editor? | **No** (2026-10-13). Neither capacity exists in the new model, which has no read-only role at grant level, so each row had to become Grant Editor or nothing. It was a `decide` until the product owner answered -- and the restraint earned its keep: it is why the eight accounts holding these 61 rows were put to her at all, 49 of them one person's, rather than the access vanishing unremarked. Her answer was remove, for every one. People who turn out to need the grant are added back to it. | `migration._disposition`, `migration.DROP_RETIRED_GRANT_ROLE` |
 | Does an existing **Program Member** row become a Program Reader? | **No** (2026-10-02). It was a stopgap: the role was handed out so a dataset could be filed under a program, back when a user's assignments were the only link between a grant and its program. `owner_group` replaced that, so the rows are dropped. Program Reader is not retired -- it is still a program `member` row -- but it is assigned deliberately from here, to the people who review a program, rather than inherited. | `migration._disposition`, `migration.DROP_LEGACY_MEMBERSHIP` |
+| May a Program Administrator purge datasets in their program? | **Not for now** (2026-12-14), although the redesign document lists it. Purge is a Platform Administrator function and may be extended later. It cannot be undone and works on live datasets, so the API permission went too. | stock `dataset_purge`; the removed override is in commit `612c3f9`, `logic/auth.py` |
 
 ### The account status machine
 

@@ -165,19 +165,70 @@ class TestDelegatedActions(object):
 
 @pytest.mark.usefixtures(u'clean_db', u'with_plugins')
 class TestPurge(object):
+    """Platform Administrators only, for now (product owner, 2026-12-14)."""
 
-    def test_program_admin_purges_within_their_program(self, world):
-        assert _can(world.program_admin[u'name'], u'dataset_purge',
-                    id=world.dataset_a1[u'id'])
-
-    def test_program_admin_cannot_purge_elsewhere(self, world):
+    def test_program_admin_cannot_purge_even_in_their_program(self, world):
         assert not _can(world.program_admin[u'name'], u'dataset_purge',
-                        id=world.dataset_b1[u'id'])
+                        id=world.dataset_a1[u'id'])
 
     def test_grant_editor_cannot_purge_even_their_own(self, world):
-        """Stock CKAN is sysadmin-only here and the override must not relax it."""
         assert not _can(world.grant_editor[u'name'], u'dataset_purge',
                         id=world.dataset_a1[u'id'])
+
+
+BULK_ACTIONS = (u'bulk_update_public', u'bulk_update_private',
+                u'bulk_update_delete')
+
+
+@pytest.mark.usefixtures(u'clean_db', u'with_plugins')
+class TestBulkUpdate(object):
+    """A grant's Manage > Datasets tab. Staging testing found it a 403 for a
+    Program Administrator, although single-dataset edits worked."""
+
+    def test_program_admin_may_in_their_program(self, world):
+        for action in BULK_ACTIONS:
+            assert _can(world.program_admin[u'name'], action,
+                        org_id=world.grant_a1[u'id']), action
+
+    def test_page_check_accepts_the_grant_name(self, world):
+        """The page passes the URL's name, not the id."""
+        assert _can(world.program_admin[u'name'], u'bulk_update_public',
+                    org_id=world.grant_a1[u'name'])
+
+    def test_program_admin_may_not_elsewhere(self, world):
+        for grant in (world.grant_b1, world.grant_orphan):
+            for action in BULK_ACTIONS:
+                assert not _can(world.program_admin[u'name'], action,
+                                org_id=grant[u'id']), (action, grant[u'name'])
+
+    def test_reader_and_editor_still_may_not(self, world):
+        """Stock needs ``update`` on the grant, which neither role carries."""
+        for user in (world.program_reader, world.grant_editor, world.nobody):
+            for action in BULK_ACTIONS:
+                assert not _can(user[u'name'], action,
+                                org_id=world.grant_a1[u'id']), (action, user[u'name'])
+
+    def test_program_admin_bulk_action_takes_effect(self, world):
+        helpers.call_action(
+            u'bulk_update_private',
+            context={u'user': world.program_admin[u'name'],
+                     u'ignore_auth': False},
+            datasets=[world.dataset_a1[u'id']],
+            org_id=world.grant_a1[u'id'])
+
+        assert model.Package.get(world.dataset_a1[u'id']).private
+
+    def test_program_admin_reaches_the_page(self, app, world):
+        token = helpers.call_action(
+            u'api_token_create',
+            context={u'user': world.program_admin[u'name']},
+            user=world.program_admin[u'name'], name=u'test')[u'token']
+        headers = {u'Authorization': token}
+
+        app.get(u'/organization/bulk_process/' + world.grant_a1[u'name'],
+                headers=headers, status=200)
+        app.get(u'/organization/bulk_process/' + world.grant_b1[u'name'],
+                headers=headers, status=403)
 
 
 @pytest.mark.ckan_config(u'ckan.auth.user_create_organizations', u'false')

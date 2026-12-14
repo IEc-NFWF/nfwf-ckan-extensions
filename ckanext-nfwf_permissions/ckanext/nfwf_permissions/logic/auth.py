@@ -45,6 +45,10 @@ answer -- each of these is a decision, not an oversight:
   ``member_create``, so they inherit the overrides here instead of needing
   their own.
 * ``user_delete`` -- already ``{'success': False}``, i.e. sysadmin-only.
+* ``dataset_purge`` -- stock is sysadmin-only, and purge is a Platform
+  Administrator function for now (product owner, 2026-12-14). The Program
+  Administrator override that was here is in commit 612c3f9, or
+  ``git log -S'def dataset_purge'``.
 * ``user_update`` -- **owned by ``ckanext-oauth2``**, which already implements
   exactly this policy: sysadmins allowed, everyone else refused
   (``ckanext-oauth2/ckanext/oauth2/plugin.py:48-65``). CKAN refuses a duplicate
@@ -99,10 +103,12 @@ __all__ = [
     u'organization_create',
     u'organization_update',
     u'organization_delete',
+    u'bulk_update_public',
+    u'bulk_update_private',
+    u'bulk_update_delete',
     u'member_create',
     u'organization_member_create',
     u'group_show',
-    u'dataset_purge',
     u'user_list',
     u'user_autocomplete',
     u'user_show',
@@ -269,19 +275,6 @@ def package_update(context, data_dict=None):
     return core_update.package_update(context, data_dict)
 
 
-def dataset_purge(context, data_dict=None):
-    """Platform Administrators anywhere, Program Administrators in-program.
-
-    Stock is a flat ``{'success': False}``, so without this a Program
-    Administrator could delete a dataset but never purge it.
-    """
-    package = core.get_package_object(context, data_dict)
-    if package.owner_org and roles.is_program_admin_for_grant(
-            _caller(context), package.owner_org):
-        return _allowed()
-    return core_delete.dataset_purge(context, data_dict)
-
-
 # -- Grants (CKAN organizations) ---------------------------------------------
 
 def organization_create(context, data_dict=None):
@@ -320,6 +313,32 @@ def organization_delete(context, data_dict=None):
     if roles.is_program_admin_for_grant(_caller(context), group.id):
         return _allowed()
     return core_delete.organization_delete(context, data_dict)
+
+
+# -- Bulk dataset changes on a grant -----------------------------------------
+#
+# Manage > Datasets (/organization/bulk_process/<grant>). Stock needs ``update``
+# on the grant, which a Program Administrator never holds. The page passes the
+# grant's name as ``org_id`` and the actions pass its id; both work here.
+
+def _bulk_update(context, data_dict, core_function):
+    org_id = (data_dict or {}).get(u'org_id')
+    if org_id and roles.is_program_admin_for_grant(_caller(context), org_id):
+        return _allowed()
+    return core_function(context, data_dict)
+
+
+def bulk_update_public(context, data_dict=None):
+    """Also gates the bulk page itself."""
+    return _bulk_update(context, data_dict, core_update.bulk_update_public)
+
+
+def bulk_update_private(context, data_dict=None):
+    return _bulk_update(context, data_dict, core_update.bulk_update_private)
+
+
+def bulk_update_delete(context, data_dict=None):
+    return _bulk_update(context, data_dict, core_update.bulk_update_delete)
 
 
 # -- Membership --------------------------------------------------------------

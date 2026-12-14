@@ -1295,7 +1295,7 @@ def organization_list_for_user(original_action, context, data_dict):
 
     Capacity is reported as ``admin`` because that is what the permission
     matrix actually grants them over these grants -- organization_update and
-    _delete, member_create, package_create and _update, dataset_purge.
+    _delete, member_create, package_create and _update.
 
     **Which callers get the augmented list is ``AUGMENTED_PERMISSIONS``, and
     that narrowness was learned twice.** An earlier version ignored the

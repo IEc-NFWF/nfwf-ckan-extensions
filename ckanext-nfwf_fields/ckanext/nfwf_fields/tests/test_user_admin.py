@@ -99,6 +99,8 @@ def test_unknown_status_gets_no_class(status):
     # The real action may render UTC with a Z; fromisoformat rejects it
     # before Python 3.11, so it is normalised first.
     (u'2025-05-21T11:00:00Z', u'5/21/2025 11:00 am'),
+    # The fallback text is labelled UTC, so another offset is converted.
+    (u'2025-05-21T16:00:00+05:00', u'5/21/2025 11:00 am'),
 ])
 def test_last_login_formatting(stamp, expected):
     assert user_admin.user_last_login(stamp) == expected
@@ -107,6 +109,23 @@ def test_last_login_formatting(stamp, expected):
 @pytest.mark.parametrize(u'stamp', [None, u'', u'not a date', 12345])
 def test_unusable_last_login_renders_empty(stamp):
     assert user_admin.user_last_login(stamp) == u''
+
+
+@pytest.mark.parametrize(u'stamp,expected', [
+    # CKAN's naive UTC, as nfwf_user_list sends it today.  Without the offset
+    # a browser reads it as local time: the five-hour error testing found.
+    (u'2026-11-20T14:13:05.123456', u'2026-11-20T14:13:05+00:00'),
+    (u'2026-11-20T14:13:05Z', u'2026-11-20T14:13:05+00:00'),
+    (u'2026-11-20T19:13:05+05:00', u'2026-11-20T14:13:05+00:00'),
+])
+def test_last_login_for_the_browser_carries_an_explicit_utc_offset(
+        stamp, expected):
+    assert user_admin.user_last_login_utc(stamp) == expected
+
+
+@pytest.mark.parametrize(u'stamp', [None, u'', u'not a date', 12345])
+def test_unusable_last_login_gives_no_timestamp(stamp):
+    assert user_admin.user_last_login_utc(stamp) == u''
 
 
 _NOW = datetime(2026, 10, 28, 12, 0, 0)
@@ -176,6 +195,12 @@ def test_row_flags_a_stale_last_login(no_url_for):
     assert user_admin._row(_record(
         last_login=u'2020-01-01T00:00:00'))[u'last_login_stale'] is True
     assert user_admin._row(_record(last_login=None))[u'last_login_stale'] is False
+
+
+def test_row_carries_last_login_for_the_browser(no_url_for):
+    row = user_admin._row(_record(last_login=u'2025-05-21T11:00:00'))
+    assert row[u'last_login'] == u'5/21/2025 11:00 am'
+    assert row[u'last_login_utc'] == u'2025-05-21T11:00:00+00:00'
 
 
 def test_row_selection_uses_ids_not_names(no_url_for):
